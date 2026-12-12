@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HAKY AI — Zephrouter</title>
+<style>
+:root {
+  --bg: #f9f9f9; --sidebar: #f0f0f0; --ink: #0d0d0d; --muted: #666;
+  --border: #e5e5e5; --primary: #10a37f; --hover: #ececec; --user-bg: #f4f4f4;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg); color: var(--ink); height: 100vh; overflow: hidden; display: flex; }
+.app { display: flex; width: 100%; height: 100%; }
+
+/* Sidebar */
+.sidebar { width: 260px; background: var(--sidebar); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 10px; }
+.new-chat { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border); background: #fff; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; margin-bottom: 20px; }
+.new-chat:hover { background: var(--hover); }
+.history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.history-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); text-align: left; border: none; background: transparent; width: 100%; }
+.history-item:hover, .history-item.active { background: var(--hover); }
+.sidebar-footer { padding-top: 15px; font-size: 12px; color: var(--muted); text-align: center; border-top: 1px solid var(--border); }
+
+/* Main Area */
+.main { flex: 1; display: flex; flex-direction: column; position: relative; }
+.top-bar { height: 60px; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid var(--border); font-weight: 600; background: #fff; }
+.chat-container { flex: 1; overflow-y: auto; padding: 20px; scroll-behavior: smooth; }
+.chat-content { max-width: 800px; margin: auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 20px; }
+
+/* Message Bubble */
+.message { display: flex; gap: 16px; padding: 10px 0; }
+.message.user { justify-content: flex-end; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+.avatar.ai { background: var(--primary); color: #fff; }
+.avatar.user { background: #c5c5d2; color: #fff; display: none; }
+.bubble { max-width: 85%; line-height: 1.6; font-size: 15px; }
+.bubble.user { background: var(--user-bg); padding: 12px 18px; border-radius: 20px; }
+.bubble.ai { padding-top: 5px; }
+.bubble img { max-width: 100%; border-radius: 8px; margin-top: 10px; display: block; }
+
+/* Input Area */
+.input-area { padding: 20px; background: linear-gradient(180deg, transparent, var(--bg) 20%); }
+.input-box { max-width: 800px; margin: auto; position: relative; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); padding: 10px 12px; display: flex; flex-direction: column; }
+.input-box.drag { border-color: var(--primary); background: #f0fdf9; }
+textarea { width: 100%; border: none; outline: none; resize: none; font-family: inherit; font-size: 15px; max-height: 200px; min-height: 44px; padding: 8px 0; background: transparent; color: var(--ink); }
+.input-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.btn-attach { background: transparent; border: none; cursor: pointer; padding: 6px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.btn-attach:hover { background: var(--hover); color: var(--ink); }
+.btn-send { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; transition: 0.2s; }
+.btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-send:hover:not(:disabled) { background: #0d8a6b; }
+
+/* File Preview */
+.file-preview { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 10px; }
+.preview-item { display: flex; align-items: center; gap: 8px; background: var(--sidebar); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 12px; }
+.preview-item button { background: none; border: none; color: #e74c3c; cursor: pointer; font-weight: bold; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <button class="new-chat" onclick="startNewChat()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Percakapan Baru
+    </button>
+    <div class="history" id="historyList"></div>
+    <div class="sidebar-footer">Powered by Zephrouter</div>
+  </aside>
+
+  <!-- Main Chat -->
+  <main class="main">
+    <div class="top-bar">HAKY AI <span style="margin-left:auto; font-size:12px; color:var(--muted); font-weight:400;">DeepSeek V4.1</span></div>
+    
+    <div class="chat-container" id="chatContainer">
+      <div class="chat-content" id="chatContent">
+        <!-- Chat messages will be rendered here -->
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-box" id="inputBox">
+        <div class="file-preview" id="filePreview"></div>
+        <textarea id="promptInput" rows="1" placeholder="Tanya apa saja... (Shift+Enter untuk baris baru)"></textarea>
+        <div class="input-controls">
+          <div>
+            <button class="btn-attach" onclick="document.getElementById('fileInput').click()" title="Lampirkan gambar/dokumen">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <input type="file" id="fileInput" multiple hidden accept="image/*,.pdf,.txt,.csv,.json">
+          </div>
+          <button class="btn-send" id="sendBtn" onclick="sendMessage()">
+            Kirim <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const API_KEY = "sk-zeph-5dceaffc841fc5d77a6324233e98dfc07fba78af"; 
+const API_URL = "https://api.zephrouter.com/v1/chat/completions";
+const MODEL = "zr/deepseek-v4.1-flash";
+
+let chats = JSON.parse(localStorage.getItem("haky_chats") || "[]");
+let activeId = null;
+let selectedFiles = []; // Array of { name, type, base64 }
+let isGenerating = false;
+
+const $ = id => document.getElementById(id);
+
+// --- UTILS ---
+function saveChats() { localStorage.setItem("haky_chats", JSON.stringify(chats)); }
+function getChat() { return chats.find(c => c.id === activeId); }
+function scrollBottom() { $("chatContainer").scrollTop = $("chatContainer").scrollHeight; }
+function escapeHTML(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+// --- CHAT MANAGEMENT ---
+function startNewChat() {
+  if(isGenerating) return alert("Tunggu proses selesai!");
+  const c = { id: crypto.randomUUID(), title: "Percakapan Baru", messages: [] };
+  chats.push(c); activeId = c.id;
+  saveChats(); renderSidebar(); renderChat();
+}
+
+function renderSidebar() {
+  $("historyList").innerHTML = chats.slice().reverse().map(c => 
+    `<button class="history-item ${c.id === activeId ? 'active' : ''}" onclick="loadChat('${c.id}')">${escapeHTML(c.title)}</button>`
+  ).join("");
+}
+
+function loadChat(id) {
+  if(isGenerating) return alert("Tunggu proses selesai!");
+  activeId = id; renderSidebar(); renderChat();
+}
+
+// --- RENDER CHAT ---
+function renderChat() {
+  const c = getChat();
+  const container = $("chatContent");
+  container.innerHTML = "";
+
+  if (!c) return;
+
+  c.messages.forEach(m => {
+    const div = document.createElement("div");
+    div.className = `message ${m.role}`;
+    
+    let contentHTML = "";
+    if (m.image) { // Render gambar (Base64) jika ada
+      contentHTML += `<img src="${m.image}" alt="lampiran">`;
+    }
+    contentHTML += `<div>${escapeHTML(m.content).replace(/\n/g, "<br>")}</div>`;
+
+    if (m.role === "user") {
+      div.innerHTML = `<div class="bubble user">${contentHTML}</div>`;
+    } else {
+      div.innerHTML = `<div class="avatar ai">H</div><div class="bubble ai">${contentHTML}</div>`;
+    }
+    container.appendChild(div);
+  });
+  scrollBottom();
+}
+
+// --- FILE HANDLING (BASE64) ---
+$("fileInput").onchange = (e) => handleFiles(e.target.files);
+const inputBox = $("inputBox");
+
+// Drag & Drop Support
+inputBox.addEventListener("dragover", (e) => { e.preventDefault(); inputBox.classList.add("drag"); });
+inputBox.addEventListener("dragleave", () => inputBox.classList.remove("drag"));
+inputBox.addEventListener("drop", (e) => {
+  e.preventDefault(); inputBox.classList.remove("drag");
+  handleFiles(e.dataTransfer.files);
+});
+
+function handleFiles(files) {
+  if(files.length === 0) return;
+  for (let f of files) {
+    if (f.size > 5 * 1024 * 1024) return alert("Maksimal 5MB per file.");
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const b64 = e.target.result;
+      selectedFiles.push({ name: f.name, type: f.type, base64: b64 });
+      renderPreview();
+    };
+    reader.readAsDataURL(f);
+  }
+}
+
+function renderPreview() {
+  $("filePreview").innerHTML = selectedFiles.map((f, i) => 
+    `<div class="preview-item">
+      <span>${escapeHTML(f.name)}</span>
+      <button onclick="removeFile(${i})">×</button>
+    </div>`
+  ).join("");
+}
+
+function removeFile(index) {
+  selectedFiles.splice(index, 1);
+  renderPreview();
+}
+
+// --- SEND MESSAGE ---
+async function sendMessage() {
+  if (isGenerating) return;
+  const text = $("promptInput").value.trim();
+  if (!text && selectedFiles.length === 0) return;
+
+  if (!activeId) startNewChat();
+  const c = getChat();
+
+  // Siapkan pesan user
+  const userMsg = { role: "user", content: text };
+  if (selectedFiles.length > 0 && selectedFiles[0].type.startsWith("image/")) {
+    userMsg.image = selectedFiles[0].base64; // Hanya ambil gambar pertama untuk preview
+  }
+
+  c.messages.push(userMsg);
+  
+  // Update judul jika masih default
+  if (c.messages.length === 1) {
+    c.title = text.slice(0, 30) || selectedFiles[0].name;
+  }
+
+  $("promptInput").value = "";
+  $("promptInput").style.height = "auto";
+  const filesToProcess = [...selectedFiles];
+  selectedFiles = []; renderPreview();
+  saveChats(); renderSidebar(); renderChat();
+  
+  isGenerating = true; $("sendBtn").disabled = true;
+
+  // Tampilkan loading
+  const loadingDiv = document.createElement("div");
+  loadingDiv.className = "message ai";
+  loadingDiv.innerHTML = `<div class="avatar ai">H</div><div class="bubble ai"><span class="typing">...</span></div>`;
+  $("chatContent").appendChild(loadingDiv);
+  scrollBottom();
+
+  try {
+    // Bangun array pesan untuk API (OpenAI format)
+    let apiMessages = [{ role: "system", content: "Anda adalah asisten AI yang membantu. Jawab dengan jelas dan ramah." }];
+    
+    // Ambil history (kecuali yang barusan di-push karena bakal di-handle khusus)
+    for (let i = 0; i < c.messages.length - 1; i++) {
+      apiMessages.push({ role: c.messages[i].role, content: c.messages[i].content });
+    }
+
+    // Pesan terakhir (User) dengan lampiran multimodal jika ada
+    let currentContent = [{ type: "text", text: text || "Tolong analisis lampiran ini." }];
+    
+    filesToProcess.forEach(f => {
+      if (f.type.startsWith("image/")) {
+        currentContent.push({ type: "image_url", image_url: { url: f.base64 } });
+      } else {
+        // Untuk dokumen non-gambar, kita append URL base64-nya sebagai teks (simulasi)
+        // (Zephrouter/DeepSeek mungkin butuh endpoint khusus untuk PDF, tapi ini trik sederhana)
+        currentContent.push({ type: "text", text: `\n[File: ${f.name}]` });
+      }
+    });
+
+    if (currentContent.length > 1) {
+      apiMessages.push({ role: "user", content: currentContent });
+    } else {
+      apiMessages.push({ role: "user", content: text });
+    }
+
+    let res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: MODEL, messages: apiMessages, stream: false })
+    });
+
+    let data = await res.json();
+    let reply = data.choices?.[0]?.message?.content || "Terjadi kesalahan pada API.";
+    
+    c.messages.push({ role: "assistant", content: reply });
+  } catch (err) {
+    c.messages.push({ role: "assistant", content: "Error: " + err.message });
+  } finally {
+    isGenerating = false; $("sendBtn").disabled = false;
+    saveChats(); renderChat();
+  }
+}
+
+// --- UI HELPERS ---
+const ta = $("promptInput");
+ta.addEventListener("input", function() {
+  this.style.height = "auto";
+  this.style.height = (this.scrollHeight) + "px";
+});
+ta.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault(); sendMessage();
+  }
+});
+
+// Init
+if (chats.length > 0) { activeId = chats[chats.length-1].id; } else { startNewChat(); }
+renderSidebar(); renderChat();
+
+</script>
+</body>
+</html>
